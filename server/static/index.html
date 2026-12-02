@@ -1,0 +1,1486 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controllo Roborock</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f9; --panel:#fff; --line:#dfe3e8; --text:#1c2733; --muted:#66727f; --accent:#1763b0; --warn:#b3261e; --ok:#1c7c4a; --viz-bar:#2a78d6; --viz-grid:#e1e0d9; --viz-base:#c3c2b7; --viz-muted:#6f6d67; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14191f; --panel:#1d242c; --line:#323c47; --text:#e7ecf1; --muted:#9aa7b4; --accent:#6db0f2; --warn:#f2a29c; --ok:#79d3a2; --viz-bar:#3987e5; --viz-grid:#2c333b; --viz-base:#46505b; --viz-muted:#9aa7b4; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  h1 { font-size:18px; margin:0; }
+  h2 { font-size:14px; margin:0 0 8px; }
+  nav { display:flex; flex-wrap:wrap; gap:4px; }
+  nav button[aria-selected="true"] { background:var(--accent); color:var(--panel); border-color:var(--accent); }
+  #status { color:var(--muted); flex:1; min-width:220px; }
+  #message { margin:8px 16px 0; color:var(--warn); }
+  #message.ok { color:var(--ok); }
+  button, select, input[type=text] { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
+  button { cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  button.primary { background:var(--accent); color:var(--panel); border-color:var(--accent); }
+  button.danger { color:var(--warn); }
+  main { padding:16px; }
+  .columns { display:grid; grid-template-columns:minmax(290px, 370px) minmax(0, 1fr); gap:16px; align-items:start; }
+  @media (max-width:800px) { .columns { grid-template-columns:minmax(0, 1fr); } }
+  .stack { display:grid; gap:12px; min-width:0; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; min-width:0; }
+  .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .grid-2 { display:grid; grid-template-columns:auto minmax(0, 1fr); gap:6px 10px; align-items:center; }
+  .grid-2 select { width:100%; }
+  .muted { color:var(--muted); font-size:13px; }
+  .rooms { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:2px 8px; margin-bottom:8px; }
+  .rooms label { display:flex; gap:6px; align-items:center; min-width:0; }
+  .list { list-style:none; margin:0; padding:0; }
+  .list li { display:flex; gap:6px; align-items:center; justify-content:space-between; padding:5px 0; border-bottom:1px solid var(--line); }
+  .list li:last-child { border-bottom:0; }
+  .list span { min-width:0; overflow-wrap:anywhere; }
+  .mapframe { position:relative; display:table; margin:8px auto 0; max-width:100%; }
+  .mapframe img { display:block; max-width:100%; max-height:calc(100vh - 210px); }
+  .mapframe svg { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+  .mapframe.tool svg { cursor:crosshair; }
+  svg text { font:700 34px system-ui, sans-serif; fill:#fff; stroke:#000; stroke-width:6px; paint-order:stroke; }
+  #archive-list { list-style:none; margin:0; padding:0; background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:auto; max-height:calc(100vh - 120px); }
+  #archive-list button { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:10px 12px; background:none; }
+  #archive-list button[aria-current="true"] { background:color-mix(in srgb, var(--accent) 16%, transparent); }
+  #archive-map { display:block; max-width:100%; max-height:calc(100vh - 190px); margin:auto; }
+  .when { font-weight:600; }
+  .pad { display:grid; grid-template-columns:repeat(3, 56px); grid-auto-rows:48px; gap:6px; justify-content:center; margin:10px 0; }
+  .pad button { padding:0; font-size:20px; touch-action:none; user-select:none; }
+  .filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom:12px; }
+  .tile .label { color:var(--muted); font-size:13px; }
+  .tile .value { font-size:26px; font-weight:600; }
+  .charts { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap:12px; margin-bottom:12px; }
+  .chart { width:100%; }
+  .chart svg { display:block; width:100%; }
+  .chart text { font:12px system-ui, sans-serif; fill:var(--viz-muted); font-variant-numeric:tabular-nums; stroke:none; }
+  .chart text.peak { fill:var(--text); font-weight:600; }
+  .chart .grid { stroke:var(--viz-grid); stroke-width:1; }
+  .chart .base { stroke:var(--viz-base); stroke-width:1; }
+  .chart .bar { fill:var(--viz-bar); }
+  .chart .hit { fill:transparent; outline:none; }
+  .chart .hit:hover, .chart .hit:focus { fill:color-mix(in srgb, var(--viz-bar) 10%, transparent); }
+  details { margin-top:8px; font-size:13px; }
+  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+  th, td { text-align:right; padding:3px 6px; border-bottom:1px solid var(--line); }
+  th:first-child, td:first-child { text-align:left; }
+  #tip { position:fixed; z-index:10; pointer-events:none; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font-size:13px; box-shadow:0 2px 8px rgba(0,0,0,.2); }
+  #heat-frame { position:relative; display:table; margin:8px auto 0; max-width:100%; }
+  #heat-base { display:block; max-width:100%; max-height:calc(100vh - 260px); filter:grayscale(1) opacity(.55); }
+  #heat-canvas { position:absolute; inset:0; width:100%; height:100%; }
+  .scale { display:flex; align-items:center; gap:6px; flex-wrap:wrap; color:var(--muted); font-size:13px; }
+  .scale i { display:block; width:26px; height:12px; }
+  .level { font-weight:600; min-width:82px; }
+  .event { display:flex; gap:10px; padding:7px 0; border-bottom:1px solid var(--line); align-items:baseline; flex-wrap:wrap; }
+  .settings { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap:12px; }
+  .settings .grid-2 { grid-template-columns:minmax(0, 1fr) minmax(0, 170px); }
+  .settings input[type=range] { width:100%; }
+  .step-modes { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:4px; flex-basis:100%; }
+  .step-modes select { width:100%; padding:3px 4px; font-size:13px; }
+  .route-detail { display:block; color:var(--muted); font-size:13px; }
+  #draft li { flex-wrap:wrap; }
+  #diag-frame img { filter:grayscale(1) opacity(.55); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Roborock</h1>
+  <nav>
+    <button id="tab-control" aria-selected="true">Controllo</button>
+    <button id="tab-archive" aria-selected="false">Archivio</button>
+    <button id="tab-stats" aria-selected="false">Statistiche</button>
+    <button id="tab-events" aria-selected="false">Avvisi</button>
+    <button id="tab-settings" aria-selected="false">Impostazioni</button>
+  </nav>
+  <div id="status">Caricamento…</div>
+</header>
+<p id="message" hidden></p>
+
+<main id="view-control" class="columns">
+  <div class="stack">
+    <section class="card">
+      <h2>Comandi</h2>
+      <div class="row">
+        <button class="primary" data-action="start">Avvia / riprendi</button>
+        <button data-action="pause">Pausa</button>
+        <button class="danger" data-action="stop">Stop</button>
+        <button data-action="dock">Torna alla base</button>
+        <button data-action="locate">Trova robot</button>
+        <button data-action="resolve_error">Sblocca errore</button>
+        <button data-action="skip_area">Salta area</button>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Profili</h2>
+      <div class="row" id="profiles"></div>
+      <button id="seed-profiles" hidden>Crea i profili base</button>
+    </section>
+    <section class="card">
+      <h2>Guida manuale</h2>
+      <div class="row">
+        <button id="manual-toggle">Attiva guida</button>
+        <label for="manual-speed">Velocità</label>
+        <select id="manual-speed"><option value="0.1">Lenta</option><option value="0.2" selected>Normale</option><option value="0.3">Veloce</option></select>
+      </div>
+      <div class="pad">
+        <span></span><button data-dir="forward" aria-label="Avanti" disabled>↑</button><span></span>
+        <button data-dir="left" aria-label="Ruota a sinistra" disabled>↺</button><button data-dir="stop" aria-label="Ferma" disabled>■</button><button data-dir="right" aria-label="Ruota a destra" disabled>↻</button>
+        <span></span><button data-dir="back" aria-label="Indietro" disabled>↓</button><span></span>
+      </div>
+      <p class="muted" style="margin:0">Tieni premuto per muovere, anche con le frecce della tastiera. Quando rilasci il robot si ferma. Usala restando vicino al robot.</p>
+    </section>
+    <section class="card">
+      <h2>Modalità</h2>
+      <div class="grid-2">
+        <label for="mode-fan">Aspirazione</label><select id="mode-fan" data-kind="fan"></select>
+        <label for="mode-water">Acqua</label><select id="mode-water" data-kind="water"></select>
+        <label for="mode-route">Passaggio</label><select id="mode-route" data-kind="route"></select>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Stanze</h2>
+      <div id="rooms" class="rooms"></div>
+      <div class="row">
+        <label for="room-repeat">Passate</label>
+        <select id="room-repeat"><option>1</option><option>2</option><option>3</option></select>
+        <button class="primary" id="clean-rooms">Pulisci</button>
+        <button id="add-rooms">Aggiungi al percorso</button>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Stanze trascurate</h2>
+      <div class="row" style="margin-bottom:8px">
+        <label for="neglected-days">Non pulite da</label>
+        <select id="neglected-days"><option value="3">3 giorni</option><option value="7" selected>7 giorni</option><option value="14">14 giorni</option><option value="30">30 giorni</option></select>
+        <button class="primary" id="clean-neglected" disabled>Pulisci queste</button>
+      </div>
+      <ul class="list" id="neglected"></ul>
+      <p class="muted" style="margin:8px 0 0">Calcolato dai tracciati archiviati: una stanza conta come pulita se il robot ne ha percorso almeno il 40%.</p>
+    </section>
+    <section class="card">
+      <h2>Percorso da comporre</h2>
+      <p class="muted" id="draft-empty">Aggiungi stanze, zone o punti: il robot li esegue uno dopo l'altro.</p>
+      <ul class="list" id="draft"></ul>
+      <div class="row" style="margin-top:8px">
+        <input type="text" id="route-name" placeholder="Nome del percorso" maxlength="60" aria-label="Nome del percorso">
+        <label class="row"><input type="checkbox" id="route-dock" checked> Torna alla base</label>
+        <button class="primary" id="save-route">Salva</button>
+        <button id="cancel-edit" hidden>Annulla modifica</button>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Zone con nome</h2>
+      <ul class="list" id="saved-zones"></ul>
+      <p class="muted" style="margin:8px 0 0">Disegna una zona sulla mappa e premi Salva zona.</p>
+    </section>
+    <section class="card">
+      <h2>Percorsi salvati</h2>
+      <p class="muted" id="route-run" hidden></p>
+      <button class="danger" id="stop-route" hidden>Ferma percorso</button>
+      <ul class="list" id="routes"></ul>
+    </section>
+    <section class="card">
+      <h2>Zone vietate e muri</h2>
+      <ul class="list" id="restrictions"></ul>
+      <div class="row" style="margin-top:8px">
+        <button class="primary" id="save-restr" disabled>Salva sul robot</button>
+        <button id="undo-restr" disabled>Annulla modifiche</button>
+        <button id="restore-restr">Ripristina copia</button>
+      </div>
+      <p class="muted" style="margin:8px 0 0">Disegna sulla mappa con Muro, Vietata o No lavaggio. Nulla cambia sul robot finché non premi Salva.</p>
+    </section>
+    <section class="card">
+      <h2>Routine dell'app</h2>
+      <div class="row">
+        <select id="routines" aria-label="Routine" style="flex:1;min-width:0"></select>
+        <button id="run-routine">Avvia</button>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Base</h2>
+      <div class="row">
+        <button data-action="wash">Lava mop</button>
+        <button data-action="stop_wash">Ferma lavaggio</button>
+        <button data-action="empty_dust">Svuota polvere</button>
+        <button data-action="stop_dust">Ferma svuotamento</button>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Materiali di consumo: ore residue</h2>
+      <div id="consumables" class="grid-2"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="row">
+      <h2 style="margin:0 8px 0 0">Mappa attuale</h2>
+      <button id="refresh-map">Aggiorna</button>
+      <label class="row"><input type="radio" name="tool" value="point"> Punto</label>
+      <label class="row"><input type="radio" name="tool" value="zone"> Zona</label>
+      <label class="row"><input type="radio" name="tool" value="wall"> Muro</label>
+      <label class="row"><input type="radio" name="tool" value="no_go"> Vietata</label>
+      <label class="row"><input type="radio" name="tool" value="no_mop"> No lavaggio</label>
+      <label class="row"><input type="radio" name="tool" value="" checked> Nessuno</label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="primary" id="go-point" disabled>Vai al punto</button>
+      <button class="primary" id="clean-zones" disabled>Pulisci zone</button>
+      <button id="add-selection" disabled>Aggiungi al percorso</button>
+      <button id="clear-selection" disabled>Cancella selezione</button>
+      <button id="save-zone" disabled>Salva zona</button>
+      <button id="strip-zone" disabled>Strisce fitte</button>
+      <label for="strip-step">Distanza</label>
+      <select id="strip-step"><option value="100">10 cm</option><option value="150" selected>15 cm</option><option value="200">20 cm</option></select>
+      <label for="zone-repeat">Passate</label>
+      <select id="zone-repeat"><option>1</option><option>2</option><option>3</option></select>
+    </div>
+    <p class="muted" id="map-hint" style="margin:6px 0 0">Selezionare sulla mappa non muove il robot: parte solo con i pulsanti.</p>
+    <div class="mapframe" id="frame" hidden>
+      <img id="live-map" alt="Mappa attuale del robot">
+      <svg id="overlay" aria-hidden="true"></svg>
+    </div>
+  </section>
+</main>
+
+<main id="view-archive" class="columns" hidden>
+  <ul id="archive-list"></ul>
+  <section class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2 id="archive-title" style="margin:0">Seleziona una pulizia</h2>
+      <button id="sync">Sincronizza ora</button>
+    </div>
+    <p class="muted" id="archive-detail"></p>
+    <img id="archive-map" alt="" hidden>
+  </section>
+</main>
+
+<main id="view-stats" hidden>
+  <div class="filters">
+    <label for="period">Periodo</label>
+    <select id="period"><option value="30">Ultimi 30 giorni</option><option value="90" selected>Ultimi 90 giorni</option><option value="365">Ultimo anno</option><option value="0">Tutto l'archivio</option></select>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <div class="charts">
+    <section class="card"><h2>Metri quadri puliti per settimana</h2><div class="chart" id="chart-area"></div><details><summary>Tabella</summary><div id="table-area"></div></details></section>
+    <section class="card"><h2>Pulizie per settimana</h2><div class="chart" id="chart-count"></div><details><summary>Tabella</summary><div id="table-count"></div></details></section>
+  </div>
+  <section class="card">
+    <h2>Mappa dei passaggi</h2>
+    <p class="muted" id="heat-summary" style="margin:0 0 8px"></p>
+    <div class="scale" id="heat-scale"></div>
+    <div id="heat-frame" hidden><img id="heat-base" alt="Mappa di casa usata come sfondo"><canvas id="heat-canvas" aria-label="Quante pulizie sono passate in ogni punto"></canvas></div>
+  </section>
+</main>
+
+<main id="view-events" hidden>
+  <section class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Avvisi</h2>
+      <button id="enable-notify">Attiva notifiche del browser</button>
+    </div>
+    <p class="muted">Il server registra gli avvisi anche a pagina chiusa. Le notifiche compaiono finché la pagina resta aperta.</p>
+    <div id="events"></div>
+  </section>
+  <section class="card" style="margin-top:12px">
+    <h2>Diagnostica</h2>
+    <p class="muted" id="diag-summary"></p>
+    <div class="scale" id="diag-scale"></div>
+    <div id="diag-frame" hidden style="position:relative;display:table;margin:8px auto 0;max-width:100%"><img id="diag-base" alt="Mappa con il segnale Wi-Fi" style="display:block;max-width:100%;max-height:60vh;filter:grayscale(1) opacity(.55)"><canvas id="diag-canvas" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
+    <details><summary>Ultimi stati</summary><div id="diag-table"></div></details>
+  </section>
+</main>
+<main id="view-settings" hidden>
+  <div class="settings">
+    <section class="card">
+      <h2>Robot</h2>
+      <div class="grid-2" id="settings-robot"></div>
+    </section>
+    <section class="card">
+      <h2>Base</h2>
+      <div class="grid-2" id="settings-dock"></div>
+      <div class="row" style="margin-top:10px">
+        <button data-action="dry">Avvia asciugatura</button>
+        <button data-action="stop_dry">Ferma asciugatura</button>
+        <button data-action="wash_then_charge">Lava e ricarica</button>
+        <button id="backup-map">Copia mappa nel robot</button>
+      </div>
+      <p class="muted" id="backup-info" style="margin:8px 0 0"></p>
+      <h2 style="margin-top:14px">Ordine di pulizia delle stanze</h2>
+      <ul class="list" id="room-order"></ul>
+      <button id="save-order" disabled style="margin-top:6px">Salva ordine</button>
+    </section>
+  </div>
+  <p class="muted">Le modifiche valgono subito sul robot, come dall'app. Dopo ogni modifica il server rilegge il valore.</p>
+</main>
+<div id="tip" hidden></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const when = ts => ts ? new Date(ts * 1000).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+const minutes = s => s == null ? '—' : Math.round(s / 60) + ' min';
+const area = m => m == null ? '—' : m.toLocaleString('it-IT') + ' m²';
+
+const STATES = { idle:'fermo', charging:'in carica', charging_complete:'carica completa', cleaning:'pulizia', segment_cleaning:'pulizia stanze', zoned_cleaning:'pulizia zone', returning_home:'rientro alla base', docking:'aggancio alla base', paused:'in pausa', going_to_target:'verso il punto', error:'errore', washing_the_mop:'lavaggio mop', going_to_wash_the_mop:'verso il lavaggio', emptying_the_bin:'svuotamento', starting:'avvio' };
+const MODES = { off:'Spento', quiet:'Silenzioso', balanced:'Bilanciato', turbo:'Turbo', max:'Massimo', max_plus:'Massimo+', smart_mode:'Automatico', low:'Bassa', medium:'Media', high:'Alta', standard:'Standard', deep:'Profondo', deep_plus:'Profondo+', fast:'Rapido' };
+const CONSUMABLES = { main_brush:'Spazzola principale', side_brush:'Spazzola laterale', filter:'Filtro', sensor:'Sensori' };
+const DOCK_STATES = new Set(['returning_home', 'docking', 'charging', 'charging_complete', 'emptying_the_bin', 'washing_the_mop', 'going_to_wash_the_mop']);
+const BUSY_STATES = new Set(['cleaning','segment_cleaning','zoned_cleaning','going_to_target','returning_home','docking']);
+
+let info = { rooms: [] };
+let calibration = null;
+let imageSize = { w: 0, h: 0 };
+let tool = '';
+let selectedPoint = null;
+let selectedZones = [];
+let drawing = null;
+let draft = [];
+let editingRoute = null;
+let previewData = null;
+const PROFILE_PREFIX = 'Profilo: ';
+let archiveSelected = null;
+let archiveOpened = false;
+let lastStatus = {};
+let liveAge = 0;
+let restr = { walls: [], no_go: [], no_mop: [], no_carpet: [] };
+let restrDirty = false;
+let manualOn = false;
+let manualTimer = null;
+let statsData = null;
+let seenEventId = null;
+
+function say(text, ok) {
+  const m = $('message');
+  m.textContent = text || '';
+  m.hidden = !text;
+  m.className = ok ? 'ok' : '';
+}
+
+async function getJson(url) {
+  const response = await fetch(url);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || (url + ': ' + response.status));
+  return data;
+}
+
+async function send(url, body, method = 'POST') {
+  const response = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || (url + ': ' + response.status));
+  return data;
+}
+
+async function command(url, body, done) {
+  try {
+    await send(url, body);
+    say(done, true);
+    await refreshStatus();
+  } catch (err) {
+    say(err.message);
+  }
+}
+
+/* Coordinate: la calibrazione lega tre punti del robot ai pixel dell'immagine. */
+function pixelOf(cal, x, y) {
+  const [a, b, c] = cal;
+  const u = (x - a.vacuum.x) / (b.vacuum.x - a.vacuum.x);
+  const v = (y - a.vacuum.y) / (c.vacuum.y - a.vacuum.y);
+  return { x: a.map.x + u * (b.map.x - a.map.x) + v * (c.map.x - a.map.x), y: a.map.y + u * (b.map.y - a.map.y) + v * (c.map.y - a.map.y) };
+}
+function toPixel(x, y) { return pixelOf(calibration, x, y); }
+function toRobot(px, py) { return robotOf(calibration, px, py); }
+
+function robotOf(cal, px, py) {
+  const [a, b, c] = cal;
+  const ux = b.map.x - a.map.x, uy = b.map.y - a.map.y, vx = c.map.x - a.map.x, vy = c.map.y - a.map.y;
+  const det = ux * vy - uy * vx, dx = px - a.map.x, dy = py - a.map.y;
+  const u = (dx * vy - dy * vx) / det, v = (ux * dy - uy * dx) / det;
+  return { x: Math.round(a.vacuum.x + u * (b.vacuum.x - a.vacuum.x)), y: Math.round(a.vacuum.y + v * (c.vacuum.y - a.vacuum.y)) };
+}
+
+function svgEl(name, attrs) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', name);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  return el;
+}
+
+function drawZone(svg, zone, color, label) {
+  const p1 = toPixel(zone[0], zone[1]), p2 = toPixel(zone[2], zone[3]);
+  const x = Math.min(p1.x, p2.x), y = Math.min(p1.y, p2.y);
+  svg.append(svgEl('rect', { x, y, width: Math.abs(p2.x - p1.x), height: Math.abs(p2.y - p1.y), fill: color, 'fill-opacity': .3, stroke: color, 'stroke-width': 4 }));
+  if (label) { const t = svgEl('text', { x: x + 8, y: y + 36 }); t.textContent = label; svg.append(t); }
+}
+
+function drawPoint(svg, x, y, color, label) {
+  const p = toPixel(x, y);
+  svg.append(svgEl('circle', { cx: p.x, cy: p.y, r: 14, fill: color, stroke: '#fff', 'stroke-width': 4 }));
+  if (label) { const t = svgEl('text', { x: p.x + 18, y: p.y + 12 }); t.textContent = label; svg.append(t); }
+}
+
+function drawWall(svg, w, color, label) {
+  const p1 = toPixel(w[0], w[1]), p2 = toPixel(w[2], w[3]);
+  svg.append(svgEl('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: color, 'stroke-width': 7, 'stroke-linecap': 'round' }));
+  if (label) { const t = svgEl('text', { x: p1.x + 8, y: p1.y + 30 }); t.textContent = label; svg.append(t); }
+}
+
+function drawQuad(svg, q, color, label) {
+  const points = [0, 2, 4, 6].map(i => toPixel(q[i], q[i + 1]));
+  svg.append(svgEl('polygon', { points: points.map(p => `${p.x},${p.y}`).join(' '), fill: color, 'fill-opacity': .3, stroke: color, 'stroke-width': 4 }));
+  if (label) { const t = svgEl('text', { x: points[0].x + 8, y: points[0].y + 36 }); t.textContent = label; svg.append(t); }
+}
+
+function renderOverlay() {
+  const svg = $('overlay');
+  svg.replaceChildren();
+  if (!calibration) return;
+  svg.setAttribute('viewBox', `0 0 ${imageSize.w} ${imageSize.h}`);
+  restr.walls.forEach((w, i) => drawWall(svg, w, '#d03b3b', 'M' + (i + 1)));
+  restr.no_go.forEach((q, i) => drawQuad(svg, q, '#d03b3b', 'V' + (i + 1)));
+  restr.no_mop.forEach((q, i) => drawQuad(svg, q, '#2a78d6', 'L' + (i + 1)));
+  restr.no_carpet.forEach(q => drawQuad(svg, q, '#898781'));
+  if (previewData) {
+    let previous = null;
+    previewData.steps.forEach((step, i) => {
+      const n = String(i + 1);
+      if (step.type === 'goto') {
+        drawPoint(svg, step.x, step.y, '#1c7c4a', n);
+        const p = toPixel(step.x, step.y);
+        if (previous) svg.append(svgEl('line', { x1: previous.x, y1: previous.y, x2: p.x, y2: p.y, stroke: '#1c7c4a', 'stroke-width': 3 }));
+        previous = p;
+      } else if (step.type === 'zones') {
+        step.zones.forEach(z => drawZone(svg, z, '#1c7c4a', n));
+      } else {
+        step.segments.forEach(room => { if (previewData.rooms[room]) drawZone(svg, previewData.rooms[room], '#1c7c4a', n); });
+      }
+    });
+  }
+  draft.forEach((step, i) => {
+    const n = String(i + 1);
+    if (step.type === 'goto') drawPoint(svg, step.x, step.y, '#7a3ff2', n);
+    if (step.type === 'zones') step.zones.forEach(z => drawZone(svg, z, '#7a3ff2', n));
+  });
+  selectedZones.forEach(z => drawZone(svg, z, '#e8590c'));
+  if (drawing && drawing.current) {
+    if (drawing.tool === 'wall') drawWall(svg, [...drawing.start, ...drawing.current], '#e8590c');
+    else drawZone(svg, [...drawing.start, ...drawing.current], '#e8590c');
+  }
+  if (selectedPoint) drawPoint(svg, selectedPoint.x, selectedPoint.y, '#e8590c');
+  const hasZones = selectedZones.length > 0;
+  $('go-point').disabled = !selectedPoint;
+  $('clean-zones').disabled = !hasZones;
+  $('add-selection').disabled = !selectedPoint && !hasZones;
+  $('clear-selection').disabled = !selectedPoint && !hasZones;
+  $('save-zone').disabled = selectedZones.length !== 1;
+  $('strip-zone').disabled = selectedZones.length !== 1;
+}
+
+function eventPoint(e) {
+  const r = $('overlay').getBoundingClientRect();
+  const robot = toRobot((e.clientX - r.left) * imageSize.w / r.width, (e.clientY - r.top) * imageSize.h / r.height);
+  return [robot.x, robot.y];
+}
+
+$('overlay').addEventListener('pointerdown', e => {
+  if (!calibration || !tool) return;
+  const [x, y] = eventPoint(e);
+  if (tool === 'point') {
+    selectedPoint = { x, y };
+    selectedZones = [];
+    renderOverlay();
+  } else {
+    if (tool === 'zone') {
+      if (selectedZones.length >= 5) { say('Al massimo 5 zone.'); return; }
+      selectedPoint = null;
+    }
+    drawing = { tool, start: [x, y], current: null };
+    $('overlay').setPointerCapture(e.pointerId);
+  }
+});
+$('overlay').addEventListener('pointermove', e => {
+  if (!drawing) return;
+  drawing.current = eventPoint(e);
+  renderOverlay();
+});
+$('overlay').addEventListener('pointerup', () => {
+  if (!drawing) return;
+  if (drawing.current) {
+    const [x1, y1] = drawing.start, [x2, y2] = drawing.current;
+    const left = Math.min(x1, x2), right = Math.max(x1, x2), bottom = Math.min(y1, y2), top = Math.max(y1, y2);
+    if (drawing.tool === 'wall') {
+      if (Math.hypot(x2 - x1, y2 - y1) >= 150) { restr.walls.push([x1, y1, x2, y2]); setRestrDirty(true); }
+    } else if (right - left >= 200 && top - bottom >= 200) {
+      if (drawing.tool === 'zone') selectedZones.push([left, bottom, right, top]);
+      else { restr[drawing.tool].push([left, top, right, top, right, bottom, left, bottom]); setRestrDirty(true); }
+    }
+  }
+  drawing = null;
+  renderOverlay();
+});
+
+function clearSelection() { selectedPoint = null; selectedZones = []; renderOverlay(); }
+
+document.querySelectorAll('input[name=tool]').forEach(r => r.onchange = () => {
+  tool = r.value;
+  $('frame').classList.toggle('tool', !!tool);
+  const hints = { zone: 'Trascina per disegnare fino a 5 zone.', point: 'Clicca il punto sulla mappa.', wall: 'Trascina per tracciare un muro virtuale.', no_go: 'Trascina per disegnare una zona vietata.', no_mop: 'Trascina per disegnare una zona senza lavaggio.' };
+  $('map-hint').textContent = hints[tool] || 'Selezionare sulla mappa non muove il robot: parte solo con i pulsanti.';
+});
+
+$('clear-selection').onclick = clearSelection;
+$('go-point').onclick = () => command('/api/goto', selectedPoint, 'Robot inviato al punto.').then(clearSelection);
+$('clean-zones').onclick = () => command('/api/clean/zones', { zones: selectedZones, repeat: +$('zone-repeat').value }, 'Pulizia zone avviata.').then(clearSelection);
+$('add-selection').onclick = () => {
+  if (selectedPoint) addStep({ type: 'goto', ...selectedPoint });
+  if (selectedZones.length) addStep({ type: 'zones', zones: selectedZones, repeat: +$('zone-repeat').value });
+  clearSelection();
+};
+
+async function refreshMap() {
+  try {
+    const live = await getJson('/api/live');
+    const img = $('live-map');
+    await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = live.image; });
+    imageSize = { w: img.naturalWidth, h: img.naturalHeight };
+    calibration = live.calibration;
+    if (!restrDirty) { restr = live.restrictions; renderRestrictions(); }
+    $('frame').hidden = false;
+    liveAge = 0;
+    renderOverlay();
+  } catch (err) {
+    say('Mappa non disponibile: ' + (err.message || err));
+  }
+}
+$('refresh-map').onclick = refreshMap;
+
+/* Zone vietate e muri */
+function setRestrDirty(value) {
+  restrDirty = value;
+  $('save-restr').disabled = !value;
+  $('undo-restr').disabled = !value;
+  renderRestrictions();
+}
+
+function renderRestrictions() {
+  const list = $('restrictions');
+  list.replaceChildren();
+  const groups = [['walls', 'Muro', 'M'], ['no_go', 'Zona vietata', 'V'], ['no_mop', 'No lavaggio', 'L']];
+  for (const [key, name, mark] of groups) {
+    restr[key].forEach((_, i) => {
+      const li = document.createElement('li');
+      const label = document.createElement('span');
+      label.textContent = `${mark}${i + 1} · ${name}`;
+      const remove = document.createElement('button');
+      remove.textContent = 'Togli';
+      remove.onclick = () => { restr[key].splice(i, 1); setRestrDirty(true); renderOverlay(); };
+      li.append(label, remove);
+      list.append(li);
+    });
+  }
+  restr.no_carpet.forEach(() => {
+    const li = document.createElement('li');
+    li.className = 'muted';
+    li.textContent = 'Zona tappeto (si modifica solo dall\'app)';
+    list.append(li);
+  });
+  if (!list.children.length) {
+    const li = document.createElement('li');
+    li.className = 'muted';
+    li.textContent = 'Nessuna zona o muro.';
+    list.append(li);
+  }
+}
+
+function reportRestrictions(result, done) {
+  restr = result.restrictions;
+  setRestrDirty(false);
+  renderOverlay();
+  if (!result.verified) say('Il robot non ha confermato le modifiche: controlla la mappa e, se serve, usa Ripristina copia.');
+  else if (!result.carpet_kept) say('Salvato, ma la zona tappeto è cambiata: controllala nell\'app.');
+  else say(done, true);
+}
+
+async function writeRestrictions(url, body, done, button) {
+  button.disabled = true;
+  try {
+    reportRestrictions(await send(url, body), done);
+  } catch (err) {
+    say(err.message);
+  }
+  button.disabled = url.endsWith('restore') ? false : !restrDirty;
+}
+
+$('save-restr').onclick = () => {
+  const carpet = restr.no_carpet.length ? '\n\nAttenzione: la mappa ha una zona tappeto. Se il robot la cancella, la copia non può ripristinarla e dovrai ridisegnarla nell\'app.' : '';
+  const text = 'Salvare zone e muri sul robot?\n\nPrima viene fatta una copia di muri e zone. Il robot deve essere fermo.\nLa funzione è sperimentale su questo modello: controlla il risultato anche nell\'app.' + carpet;
+  if (!confirm(text)) return;
+  writeRestrictions('/api/restrictions', { walls: restr.walls, no_go: restr.no_go, no_mop: restr.no_mop }, 'Zone e muri salvati e riletti dal robot.', $('save-restr'));
+};
+$('undo-restr').onclick = () => { setRestrDirty(false); refreshMap(); };
+$('restore-restr').onclick = () => {
+  if (!confirm('Riportare sul robot zone e muri della copia precedente all\'ultimo salvataggio?')) return;
+  writeRestrictions('/api/restrictions/restore', {}, 'Copia ripristinata.', $('restore-restr'));
+};
+
+/* Guida manuale */
+const SPEEDS = { forward: [1, 0], back: [-1, 0], left: [0, 90], right: [0, -90], stop: [0, 0] };
+const KEYS = { ArrowUp: 'forward', ArrowDown: 'back', ArrowLeft: 'left', ArrowRight: 'right' };
+
+function moveOf(dir) {
+  const [v, r] = SPEEDS[dir];
+  return { velocity: v * +$('manual-speed').value, rotation: r };
+}
+
+async function sendMove(move) {
+  try {
+    await send('/api/manual/move', move);
+  } catch (err) {
+    say(err.message);
+    endHold(false);
+  }
+}
+
+function beginHold(dir) {
+  if (!manualOn || manualTimer !== null) return;
+  const move = moveOf(dir);
+  sendMove(move);
+  manualTimer = setInterval(() => sendMove(move), 400);
+}
+
+function endHold(stop = true) {
+  if (manualTimer === null) return;
+  clearInterval(manualTimer);
+  manualTimer = null;
+  if (stop) sendMove({ velocity: 0, rotation: 0 });
+}
+
+document.querySelectorAll('[data-dir]').forEach(b => {
+  b.addEventListener('pointerdown', e => { e.preventDefault(); beginHold(b.dataset.dir); });
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(type, () => endHold());
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+document.addEventListener('keydown', e => {
+  if (!manualOn || e.repeat || !KEYS[e.key] || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  e.preventDefault();
+  beginHold(KEYS[e.key]);
+});
+document.addEventListener('keyup', e => { if (KEYS[e.key]) endHold(); });
+window.addEventListener('blur', () => endHold());
+document.addEventListener('visibilitychange', () => { if (document.hidden) endHold(); });
+
+$('manual-toggle').onclick = async () => {
+  endHold();
+  await command(manualOn ? '/api/manual/stop' : '/api/manual/start', {}, manualOn ? 'Guida manuale disattivata.' : 'Guida manuale attiva.');
+};
+
+function renderManual() {
+  $('manual-toggle').textContent = manualOn ? 'Disattiva guida' : 'Attiva guida';
+  $('manual-toggle').classList.toggle('danger', manualOn);
+  document.querySelectorAll('[data-dir]').forEach(b => b.disabled = !manualOn);
+}
+
+/* Percorso da comporre */
+function roomNames(ids) { return ids.map(id => (info.rooms.find(r => r.id === id) || { name: 'Stanza ' + id }).name).join(', '); }
+function modeName(kind, code) {
+  const option = (info.modes && info.modes[kind] || []).find(m => m.code === code);
+  return option ? (MODES[option.name] || option.name) : String(code);
+}
+function modesLabel(step) {
+  const entries = Object.entries(step.modes || {});
+  return entries.length ? ' · ' + entries.map(([kind, code]) => modeName(kind, code)).join(', ') : '';
+}
+function stepLabel(step) {
+  if (step.type === 'rooms') return 'Stanze: ' + roomNames(step.segments) + (step.repeat > 1 ? ` (${step.repeat} passate)` : '') + modesLabel(step);
+  if (step.type === 'zones') return step.zones.length + (step.zones.length === 1 ? ' zona' : ' zone') + (step.repeat > 1 ? ` (${step.repeat} passate)` : '') + modesLabel(step);
+  return `Vai al punto ${step.x}, ${step.y}`;
+}
+
+const MODE_KINDS = [['fan', 'Aspirazione'], ['water', 'Acqua'], ['route', 'Passaggio']];
+
+function stepModeControls(step) {
+  const box = document.createElement('div');
+  box.className = 'step-modes';
+  for (const [kind, title] of MODE_KINDS) {
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', title);
+    select.append(new Option(title + ': invariata', ''));
+    for (const m of (info.modes && info.modes[kind]) || []) select.append(new Option(MODES[m.name] || m.name, m.code));
+    select.value = step.modes && step.modes[kind] != null ? String(step.modes[kind]) : '';
+    select.onchange = () => {
+      step.modes = step.modes || {};
+      if (select.value === '') delete step.modes[kind];
+      else step.modes[kind] = +select.value;
+    };
+    box.append(select);
+  }
+  return box;
+}
+function addStep(step) { draft.push(step); renderDraft(); }
+function renderDraft() {
+  const list = $('draft');
+  list.replaceChildren();
+  $('draft-empty').hidden = draft.length > 0;
+  draft.forEach((step, i) => {
+    const li = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = `${i + 1}. ${stepLabel(step).split(' · ')[0]}`;
+    const remove = document.createElement('button');
+    remove.textContent = 'Togli';
+    remove.onclick = () => { draft.splice(i, 1); renderDraft(); };
+    const up = document.createElement('button');
+    up.textContent = '↑';
+    up.setAttribute('aria-label', 'Sposta su');
+    up.disabled = i === 0;
+    up.onclick = () => { [draft[i - 1], draft[i]] = [draft[i], draft[i - 1]]; renderDraft(); };
+    const down = document.createElement('button');
+    down.textContent = '↓';
+    down.setAttribute('aria-label', 'Sposta giù');
+    down.disabled = i === draft.length - 1;
+    down.onclick = () => { [draft[i + 1], draft[i]] = [draft[i], draft[i + 1]]; renderDraft(); };
+    const tools = document.createElement('div');
+    tools.className = 'row';
+    tools.append(up, down, remove);
+    li.append(label, tools);
+    if (step.type !== 'goto') li.append(stepModeControls(step));
+    list.append(li);
+  });
+  renderOverlay();
+}
+
+function checkedRooms() { return [...document.querySelectorAll('#rooms input:checked')].map(c => +c.value); }
+$('clean-rooms').onclick = () => {
+  const segments = checkedRooms();
+  if (!segments.length) return say('Seleziona almeno una stanza.');
+  command('/api/clean/rooms', { segments, repeat: +$('room-repeat').value }, 'Pulizia stanze avviata.');
+};
+$('add-rooms').onclick = () => {
+  const segments = checkedRooms();
+  if (!segments.length) return say('Seleziona almeno una stanza.');
+  addStep({ type: 'rooms', segments, repeat: +$('room-repeat').value });
+};
+
+$('save-route').onclick = async () => {
+  try {
+    const body = { name: $('route-name').value, steps: draft, return_to_dock: $('route-dock').checked };
+    if (editingRoute === null) await send('/api/routes', body);
+    else await send(`/api/routes/${editingRoute}`, body, 'PUT');
+    resetDraft();
+    await refreshRoutes();
+    say('Percorso salvato.', true);
+  } catch (err) { say(err.message); }
+};
+
+function resetDraft() {
+  draft = [];
+  editingRoute = null;
+  $('route-name').value = '';
+  $('save-route').textContent = 'Salva';
+  $('cancel-edit').hidden = true;
+  renderDraft();
+}
+$('cancel-edit').onclick = resetDraft;
+
+function editRoute(route) {
+  draft = JSON.parse(JSON.stringify(route.steps));
+  editingRoute = route.id;
+  $('route-name').value = route.name;
+  $('route-dock').checked = route.return_to_dock;
+  $('save-route').textContent = 'Salva modifiche';
+  $('cancel-edit').hidden = false;
+  renderDraft();
+  $('draft').scrollIntoView({ block: 'center' });
+}
+
+async function previewRoute(route) {
+  try {
+    previewData = await getJson(`/api/routes/${route.id}/preview`);
+    renderOverlay();
+    say(`Anteprima "${route.name}": ${previewData.steps.length} ${previewData.steps.length === 1 ? 'passo' : 'passi'}, circa ${previewData.minutes} minuti.` + (previewData.problems.length ? ' Da risolvere: ' + previewData.problems.join('; ') : ''), !previewData.problems.length);
+  } catch (err) { say(err.message); }
+}
+
+function routeButton(text, handler, className) {
+  const b = document.createElement('button');
+  b.textContent = text;
+  if (className) b.className = className;
+  b.onclick = handler;
+  return b;
+}
+
+/* Zone con nome e strisce */
+async function refreshZones() {
+  const items = await getJson('/api/zones');
+  const list = $('saved-zones');
+  list.replaceChildren();
+  for (const item of items) {
+    const li = document.createElement('li');
+    const name = document.createElement('span');
+    name.textContent = item.name;
+    const tools = document.createElement('div');
+    tools.className = 'row';
+    tools.append(
+      routeButton('Aggiungi', () => addStep({ type: 'zones', zones: [item.zone], repeat: +$('zone-repeat').value })),
+      routeButton('Elimina', async () => { try { await send(`/api/zones/${item.id}`, {}, 'DELETE'); await refreshZones(); } catch (err) { say(err.message); } }, 'danger'),
+    );
+    li.append(name, tools);
+    list.append(li);
+  }
+  if (!items.length) {
+    const li = document.createElement('li');
+    li.className = 'muted';
+    li.textContent = 'Nessuna zona salvata.';
+    list.append(li);
+  }
+}
+
+$('save-zone').onclick = async () => {
+  const name = prompt('Nome della zona');
+  if (!name) return;
+  try {
+    await send('/api/zones', { name, zone: selectedZones[0] });
+    clearSelection();
+    await refreshZones();
+    say('Zona salvata.', true);
+  } catch (err) { say(err.message); }
+};
+
+$('strip-zone').onclick = async () => {
+  try {
+    const result = await send('/api/strips', { zone: selectedZones[0], width: 300, step: +$('strip-step').value, repeat: +$('zone-repeat').value });
+    result.steps.forEach(step => draft.push(step));
+    clearSelection();
+    renderDraft();
+    say(`Aggiunte ${result.steps.length} strisce al percorso.`, true);
+  } catch (err) { say(err.message); }
+};
+
+function renderProfiles(items) {
+  const profiles = items.filter(route => route.name.startsWith(PROFILE_PREFIX));
+  $('profiles').replaceChildren(...profiles.map(route => routeButton(route.name.slice(PROFILE_PREFIX.length), () => command(`/api/routes/${route.id}/run`, {}, 'Profilo avviato.'), 'primary route-run')));
+  $('seed-profiles').hidden = profiles.length > 0;
+}
+$('seed-profiles').onclick = async () => {
+  try { await send('/api/profiles/seed'); await refreshRoutes(); say('Profili creati: puoi modificarli come i percorsi.', true); } catch (err) { say(err.message); }
+};
+
+async function refreshRoutes() {
+  const items = await getJson('/api/routes');
+  const list = $('routes');
+  list.replaceChildren();
+  for (const route of items) {
+    const li = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = `${route.name} (${route.steps.length} ${route.steps.length === 1 ? 'passo' : 'passi'})`;
+    const detail = document.createElement('small');
+    detail.className = 'route-detail';
+    detail.textContent = route.steps.map(stepLabel).join(' → ');
+    label.append(detail);
+    const actions = document.createElement('div');
+    actions.className = 'row';
+    const run = document.createElement('button');
+    run.textContent = 'Avvia';
+    run.className = 'route-run';
+    run.onclick = () => command(`/api/routes/${route.id}/run`, {}, 'Percorso avviato.');
+    const del = document.createElement('button');
+    del.textContent = 'Elimina';
+    del.className = 'danger';
+    del.onclick = async () => {
+      if (!confirm(`Eliminare il percorso "${route.name}"?`)) return;
+      try { await send(`/api/routes/${route.id}`, {}, 'DELETE'); await refreshRoutes(); } catch (err) { say(err.message); }
+    };
+    actions.append(
+      run,
+      routeButton('Anteprima', () => previewRoute(route)),
+      routeButton('Modifica', () => editRoute(route)),
+      routeButton('Duplica', async () => { try { await send(`/api/routes/${route.id}/duplicate`); await refreshRoutes(); } catch (err) { say(err.message); } }),
+      del,
+    );
+    li.style.flexWrap = 'wrap';
+    li.append(label, actions);
+    list.append(li);
+  }
+  renderProfiles(items);
+  if (!items.length) {
+    const li = document.createElement('li');
+    li.className = 'muted';
+    li.textContent = 'Nessun percorso salvato.';
+    list.append(li);
+  }
+}
+$('stop-route').onclick = () => command('/api/routes/stop', {}, 'Percorso fermato.');
+
+document.querySelectorAll('[data-action]').forEach(b => b.onclick = () => command('/api/action', { action: b.dataset.action }, 'Comando inviato.'));
+document.querySelectorAll('select[data-kind]').forEach(s => s.onchange = async () => {
+  try {
+    const result = await send('/api/mode', { kind: s.dataset.kind, code: +s.value });
+    const others = ['fan', 'water', 'route'].filter(k => k !== s.dataset.kind && String(result.status[k]) !== $('mode-' + k).value);
+    say(result.applied ? (others.length ? 'Modalità impostata: il server ha adattato anche le altre, perché il robot accetta solo certe combinazioni.' : 'Modalità impostata e riletta dal robot.') : 'Il robot non ha applicato la modalità.', result.applied);
+    s.blur();
+    await refreshStatus();
+  } catch (err) {
+    say(err.message);
+  }
+});
+
+/* Stanze trascurate */
+let neglectedIds = [];
+async function loadNeglected() {
+  try {
+    const data = await getJson('/api/neglected?days=' + $('neglected-days').value);
+    neglectedIds = data.ids;
+    const list = $('neglected');
+    list.replaceChildren();
+    for (const room of data.rooms) {
+      const li = document.createElement('li');
+      const name = document.createElement('span');
+      name.textContent = (room.neglected ? '• ' : '') + room.name;
+      const age = document.createElement('span');
+      age.className = 'muted';
+      age.textContent = room.days_since == null ? 'mai in archivio' : room.days_since < 1 ? 'oggi' : `${Math.floor(room.days_since)} giorni fa`;
+      li.append(name, age);
+      list.append(li);
+    }
+    $('clean-neglected').disabled = !neglectedIds.length;
+    $('clean-neglected').textContent = neglectedIds.length ? `Pulisci queste (${neglectedIds.length})` : 'Nessuna da pulire';
+  } catch (err) {
+    say(err.message);
+  }
+}
+$('neglected-days').onchange = loadNeglected;
+$('clean-neglected').onclick = () => command('/api/clean/rooms', { segments: neglectedIds, repeat: 1 }, 'Pulizia delle stanze trascurate avviata.');
+$('backup-map').onclick = () => {
+  if (confirm('Salvare nel robot una copia della mappa attuale? Sostituisce la copia precedente. Il ripristino si fa dall\'app Roborock.')) command('/api/action', { action: 'backup_map' }, 'Copia della mappa richiesta.');
+};
+$('run-routine').onclick = () => command(`/api/routines/${$('routines').value}/run`, {}, 'Routine avviata.');
+
+async function loadControl() {
+  info = await getJson('/api/control');
+  const rooms = $('rooms');
+  rooms.replaceChildren();
+  for (const room of info.rooms) {
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.value = room.id;
+    const rename = document.createElement('button');
+    rename.textContent = '✎';
+    rename.setAttribute('aria-label', 'Rinomina ' + room.name);
+    rename.style.padding = '0 5px';
+    rename.onclick = async e => {
+      e.preventDefault();
+      const name = prompt('Nuovo nome (vuoto per il nome originale)', room.name);
+      if (name === null) return;
+      try { await send(`/api/rooms/${room.id}/name`, { name: name.trim() }); await loadControl(); } catch (err) { say(err.message); }
+    };
+    label.append(box, room.name, rename);
+    rooms.append(label);
+  }
+  for (const kind of ['fan', 'water', 'route']) {
+    const select = $('mode-' + kind);
+    select.replaceChildren(new Option('—', ''));
+    for (const m of info.modes[kind]) select.append(new Option(MODES[m.name] || m.name, m.code));
+  }
+  $('routines').replaceChildren(...info.routines.map(r => new Option(r.name, r.id)));
+  const box = $('consumables');
+  box.replaceChildren();
+  for (const [key, hours] of Object.entries(info.consumables)) {
+    const name = document.createElement('span');
+    name.textContent = CONSUMABLES[key] || key;
+    const value = document.createElement('span');
+    value.textContent = hours == null ? '—' : hours <= 0 ? 'da pulire o sostituire' : hours.toLocaleString('it-IT') + ' h';
+    box.append(name, value);
+  }
+  renderStatus(lastStatus);
+  renderDraft();
+  refreshRoutes().catch(err => say(err.message));
+  loadNeglected();
+  refreshZones().catch(err => say(err.message));
+}
+
+function renderStatus(s) {
+  lastStatus = s;
+  const link = s.connected ? (s.local ? 'connesso in locale' : 'connesso via cloud') : 'non connesso';
+  const parts = [link];
+  if (s.state) parts.push(STATES[s.state] || s.state);
+  if (s.battery != null) parts.push('batteria ' + s.battery + '%');
+  if (s.estimate && s.estimate.remaining_min) parts.push(`mancano circa ${s.estimate.remaining_min} min, ${String(s.estimate.remaining_m2).replace('.', ',')} m²`);
+  else if (s.in_cleaning && !BUSY_STATES.has(s.state)) parts.push('pulizia in sospeso');
+  if (s.error) parts.push('errore: ' + s.error);
+  $('status').textContent = parts.join(' · ');
+  for (const kind of ['fan', 'water', 'route']) {
+    const select = $('mode-' + kind);
+    if (document.activeElement === select) continue;
+    const has = [...select.options].some(o => o.value === String(s[kind]));
+    select.value = has ? String(s[kind]) : '';
+  }
+  const active = !!s.route_active;
+  $('stop-route').hidden = !active;
+  ['clean-rooms', 'run-routine', 'go-point'].forEach(id => { if (active) $(id).disabled = true; else if (id !== 'go-point') $(id).disabled = false; });
+  document.querySelectorAll('.route-run').forEach(b => b.disabled = active);
+  const run = s.route_run, line = $('route-run');
+  line.hidden = !run;
+  if (run) {
+    const texts = { in_corso: `passo ${run.step} di ${run.total}`, in_attesa: `fermo al passo ${run.step}: ${run.error}. Risolvi il problema e premi Sblocca errore, poi riparte da solo`, completato: 'completato', annullato: 'annullato', fallito: 'fallito: ' + run.error };
+    const atDock = run.state === 'in_corso' && DOCK_STATES.has(s.state);
+    line.textContent = `Percorso "${run.name}": ${texts[run.state]}` + (atDock ? ' · il robot è alla base e proseguirà quando la base ha finito' : '') + (run.note ? ' · ' + run.note : '');
+  }
+  $('sync').disabled = s.syncing;
+  manualOn = !!s.manual_active;
+  if (!manualOn) endHold(false);
+  renderManual();
+}
+
+async function refreshStatus() {
+  const s = await getJson('/api/status');
+  renderStatus(s);
+  return s;
+}
+
+/* Archivio */
+function finishLabel(item) {
+  const reason = item.finish_reason || '';
+  const rules = [[/^finished_cl/, 'completata'], [/^manual_interrupt/, 'interrotta a mano'], [/^cleanup_interrupted/, 'interrotta'], [/^breakpoint/, 'non ha potuto continuare'], [/^locate_fail/, 'posizione persa'], [/^area_unreachable/, 'area non raggiungibile'], [/^washing_error/, 'errore di lavaggio'], [/^back_to_wash_failure/, 'non è tornato alla base']];
+  const match = rules.find(([rx]) => rx.test(reason));
+  return match ? match[1] : (item.complete ? 'completata' : 'non completata');
+}
+
+function selectCleaning(item) {
+  archiveSelected = item.id;
+  document.querySelectorAll('#archive-list button').forEach(b => b.setAttribute('aria-current', b.dataset.id == item.id));
+  $('archive-title').textContent = when(item.begin_ts);
+  const d = $('archive-detail');
+  d.textContent = `${minutes(item.duration_s)} · ${area(item.area_m2)} · ${item.points.toLocaleString('it-IT')} punti · ${finishLabel(item)} · `;
+  if (item.has_map) {
+    const a = document.createElement('a');
+    a.href = `/api/cleanings/${item.id}`;
+    a.textContent = 'dati del tracciato (JSON)';
+    d.append(a);
+    $('archive-map').src = `/api/cleanings/${item.id}/map.png`;
+    $('archive-map').alt = 'Tracciato della pulizia del ' + when(item.begin_ts);
+    $('archive-map').hidden = false;
+  } else {
+    d.append('tracciato non ancora scaricato');
+    $('archive-map').hidden = true;
+  }
+}
+
+async function refreshArchive() {
+  const items = await getJson('/api/cleanings');
+  const list = $('archive-list');
+  list.replaceChildren();
+  for (const item of items) {
+    const button = document.createElement('button');
+    button.dataset.id = item.id;
+    button.setAttribute('aria-current', item.id === archiveSelected);
+    const title = document.createElement('div');
+    title.className = 'when';
+    title.textContent = when(item.begin_ts);
+    const meta = document.createElement('div');
+    meta.className = 'muted';
+    meta.textContent = `${minutes(item.duration_s)} · ${area(item.area_m2)} · ${item.points.toLocaleString('it-IT')} punti`;
+    button.append(title, meta);
+    button.onclick = () => selectCleaning(item);
+    const li = document.createElement('li');
+    li.append(button);
+    list.append(li);
+  }
+  if (!archiveOpened && items.length) { archiveOpened = true; selectCleaning(items[0]); }
+}
+
+$('sync').onclick = () => command('/api/sync', {}, 'Sincronizzazione richiesta.');
+
+/* Statistiche */
+const tip = $('tip');
+function showTip(text, x, y) {
+  tip.textContent = text;
+  tip.hidden = false;
+  tip.style.left = Math.min(x + 12, innerWidth - tip.offsetWidth - 8) + 'px';
+  tip.style.top = Math.max(y - tip.offsetHeight - 10, 8) + 'px';
+}
+function hideTip() { tip.hidden = true; }
+
+function niceMax(value) {
+  if (value <= 0) return 1;
+  const power = 10 ** Math.floor(Math.log10(value));
+  for (const m of [1, 2, 2.5, 5, 10]) if (value <= m * power) return m * power;
+  return 10 * power;
+}
+
+const weekLabel = iso => { const [, m, d] = iso.split('-'); return `${d}/${m}`; };
+const number = v => v.toLocaleString('it-IT');
+
+function barChart(el, weeks, key, unit) {
+  el.replaceChildren();
+  if (!weeks.length) { el.textContent = 'Nessun dato nel periodo.'; return; }
+  const width = Math.max(el.clientWidth, 260), height = 230, left = 38, right = 8, top = 22, bottom = 26;
+  const plot = height - top - bottom, band = (width - left - right) / weeks.length;
+  const peak = Math.max(...weeks.map(w => w[key]));
+  const scale = niceMax(peak);
+  const svg = svgEl('svg', { viewBox: `0 0 ${width} ${height}`, height, role: 'img', 'aria-label': 'Grafico a barre per settimana' });
+  for (let i = 1; i <= 4; i++) {
+    const y = top + plot - plot * i / 4;
+    svg.append(svgEl('line', { x1: left, x2: width - right, y1: y, y2: y, class: 'grid' }));
+    const t = svgEl('text', { x: left - 6, y: y + 4, 'text-anchor': 'end' });
+    t.textContent = number(scale * i / 4);
+    svg.append(t);
+  }
+  svg.append(svgEl('line', { x1: left, x2: width - right, y1: top + plot, y2: top + plot, class: 'base' }));
+  const every = Math.ceil(weeks.length / Math.floor((width - left) / 52));
+  let peakDone = false;
+  weeks.forEach((week, i) => {
+    const value = week[key], barW = Math.min(24, Math.max(band - 2, 2)), x = left + i * band + (band - barW) / 2;
+    if (value > 0) {
+      const h = Math.max(plot * value / scale, 2), y = top + plot - h, r = Math.min(4, h, barW / 2);
+      svg.append(svgEl('path', { class: 'bar', d: `M${x} ${y + h}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + barW - r}Q${x + barW} ${y} ${x + barW} ${y + r}V${y + h}Z` }));
+      if (value === peak && !peakDone) {
+        peakDone = true;
+        const t = svgEl('text', { x: x + barW / 2, y: y - 6, 'text-anchor': 'middle', class: 'peak' });
+        t.textContent = number(value);
+        svg.append(t);
+      }
+    }
+    if (i % every === 0) {
+      const t = svgEl('text', { x: x + barW / 2, y: height - 8, 'text-anchor': 'middle' });
+      t.textContent = weekLabel(week.week);
+      svg.append(t);
+    }
+    const hit = svgEl('rect', { x: left + i * band, y: top, width: band, height: plot, class: 'hit', tabindex: 0, 'aria-label': `Settimana del ${weekLabel(week.week)}: ${number(value)} ${unit}` });
+    const text = `Settimana del ${weekLabel(week.week)}: ${number(value)} ${unit}`;
+    hit.addEventListener('mousemove', e => showTip(text, e.clientX, e.clientY));
+    hit.addEventListener('mouseleave', hideTip);
+    hit.addEventListener('focus', () => { const r = hit.getBoundingClientRect(); showTip(text, r.left, r.top + 30); });
+    hit.addEventListener('blur', hideTip);
+    svg.append(hit);
+  });
+  el.append(svg);
+}
+
+function table(el, weeks, key, heading) {
+  const t = document.createElement('table');
+  const head = t.createTHead().insertRow();
+  for (const h of ['Settimana', heading]) { const th = document.createElement('th'); th.textContent = h; head.append(th); }
+  const body = t.createTBody();
+  for (const week of weeks) {
+    const row = body.insertRow();
+    row.insertCell().textContent = weekLabel(week.week);
+    row.insertCell().textContent = number(week[key]);
+  }
+  el.replaceChildren(t);
+}
+
+function renderCharts() {
+  if (!statsData || $('view-stats').hidden) return;
+  barChart($('chart-area'), statsData.weeks, 'area', 'm²');
+  barChart($('chart-count'), statsData.weeks, 'count', 'pulizie');
+}
+
+const HEAT = ['#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf', '#104281'];
+
+function renderHeatmap(data) {
+  const empty = !data.image || !data.cells.length;
+  $('heat-frame').hidden = empty;
+  $('heat-summary').textContent = empty ? 'Nessun tracciato nel periodo.' : `${number(data.cleanings)} pulizie · superficie percorsa ${number(data.covered_m2)} m² · le zone senza colore non sono state raggiunte`;
+  const scale = $('heat-scale');
+  scale.replaceChildren();
+  if (empty) return;
+  const startLabel = document.createElement('span'); startLabel.textContent = 'Passaggi: 1';
+  const endLabel = document.createElement('span'); endLabel.textContent = number(data.max);
+  scale.append(startLabel, ...HEAT.map(color => { const i = document.createElement('i'); i.style.background = color; return i; }), endLabel);
+  const img = $('heat-base'), canvas = $('heat-canvas');
+  const counts = new Map(data.cells.map(([x, y, n]) => [`${x},${y}`, n]));
+  img.onload = () => {
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    for (const [x, y, n] of data.cells) {
+      const a = pixelOf(data.calibration, x * data.cell_mm, y * data.cell_mm);
+      const b = pixelOf(data.calibration, (x + 1) * data.cell_mm, (y + 1) * data.cell_mm);
+      ctx.fillStyle = HEAT[Math.min(HEAT.length - 1, Math.ceil(n / data.max * HEAT.length) - 1)];
+      ctx.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+    }
+  };
+  canvas.onmousemove = e => {
+    const r = canvas.getBoundingClientRect();
+    const p = robotOf(data.calibration, (e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height);
+    const n = counts.get(`${Math.floor(p.x / data.cell_mm)},${Math.floor(p.y / data.cell_mm)}`);
+    if (n) showTip(`Passato in ${number(n)} ${n === 1 ? 'pulizia' : 'pulizie'} su ${number(data.cleanings)}`, e.clientX, e.clientY);
+    else hideTip();
+  };
+  canvas.onmouseleave = hideTip;
+  img.src = data.image;
+}
+
+async function loadStats() {
+  try {
+    const days = $('period').value;
+    const [statsResult, heat] = await Promise.all([getJson(`/api/stats?days=${days}`), getJson(`/api/heatmap?days=${days}`)]);
+    statsData = statsResult;
+    const tiles = [['Pulizie', number(statsData.count)], ['Metri quadri puliti', number(statsData.area) + ' m²'], ['Ore di pulizia', number(statsData.hours) + ' h'], ['Media per pulizia', number(statsData.average_area) + ' m²']];
+    $('tiles').replaceChildren(...tiles.map(([label, value]) => {
+      const card = document.createElement('div'); card.className = 'card tile';
+      const l = document.createElement('div'); l.className = 'label'; l.textContent = label;
+      const v = document.createElement('div'); v.className = 'value'; v.textContent = value;
+      card.append(l, v);
+      return card;
+    }));
+    renderCharts();
+    table($('table-area'), statsData.weeks, 'area', 'm²');
+    table($('table-count'), statsData.weeks, 'count', 'Pulizie');
+    renderHeatmap(heat);
+  } catch (err) {
+    say(err.message);
+  }
+}
+$('period').onchange = loadStats;
+window.addEventListener('resize', renderCharts);
+
+/* Avvisi */
+const LEVELS = { error: 'Errore', warning: 'Attenzione', info: 'Informazione' };
+
+function renderEvents(items) {
+  const box = $('events');
+  box.replaceChildren();
+  if (!items.length) { box.textContent = 'Nessun avviso.'; return; }
+  for (const item of items) {
+    const row = document.createElement('div'); row.className = 'event';
+    const level = document.createElement('span'); level.className = 'level'; level.textContent = LEVELS[item.level] || item.level;
+    const when_ = document.createElement('span'); when_.className = 'muted'; when_.textContent = when(item.ts);
+    const message = document.createElement('span'); message.textContent = item.message;
+    row.append(level, when_, message);
+    box.append(row);
+  }
+}
+
+async function checkEvents(lastId) {
+  if (seenEventId === lastId) return;
+  const items = await getJson('/api/events');
+  if (seenEventId !== null && window.Notification && Notification.permission === 'granted') {
+    for (const item of items.filter(e => e.id > seenEventId).reverse()) new Notification('Roborock', { body: item.message });
+  }
+  seenEventId = lastId;
+  renderEvents(items);
+}
+
+$('enable-notify').onclick = async () => {
+  if (!window.Notification) return say('Questo browser non supporta le notifiche.');
+  const result = await Notification.requestPermission();
+  say(result === 'granted' ? 'Notifiche attivate.' : 'Notifiche non autorizzate dal browser.', result === 'granted');
+};
+
+/* Diagnostica */
+const SIGNALS = [['Buono', '#0ca30c', -60], ['Medio', '#fab219', -70], ['Debole', '#d03b3b', -999]];
+
+async function loadDiagnostics() {
+  try {
+    const [rows, heat] = await Promise.all([getJson('/api/diagnostics'), getJson('/api/heatmap?days=30')]);
+    const withSignal = rows.filter(r => r.rssi != null);
+    const placed = withSignal.filter(r => r.x != null);
+    const last = withSignal[0];
+    $('diag-summary').textContent = last ? `Segnale attuale ${last.rssi} dBm · ${withSignal.length} letture · ${placed.length} con posizione` : 'Nessuna lettura: il server raccoglie un campione al minuto.';
+    $('diag-scale').replaceChildren(...SIGNALS.flatMap(([label, color]) => {
+      const swatch = document.createElement('i'); swatch.style.background = color;
+      const text = document.createElement('span'); text.textContent = label;
+      return [swatch, text];
+    }));
+    const changes = rows.filter((r, i) => i === rows.length - 1 || r.state !== rows[i + 1].state).slice(0, 30);
+    const t = document.createElement('table');
+    const head = t.createTHead().insertRow();
+    for (const h of ['Quando', 'Stato', 'Batteria', 'Segnale']) { const th = document.createElement('th'); th.textContent = h; head.append(th); }
+    const body = t.createTBody();
+    for (const r of changes) {
+      const row = body.insertRow();
+      row.insertCell().textContent = when(r.ts);
+      row.insertCell().textContent = STATES[r.state] || r.state || '—';
+      row.insertCell().textContent = r.battery == null ? '—' : r.battery + '%';
+      row.insertCell().textContent = r.rssi == null ? '—' : r.rssi + ' dBm';
+    }
+    $('diag-table').replaceChildren(t);
+    $('diag-frame').hidden = !placed.length || !heat.image;
+    if (!placed.length || !heat.image) return;
+    const img = $('diag-base'), canvas = $('diag-canvas');
+    img.onload = () => {
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      for (const r of placed) {
+        const p = pixelOf(heat.calibration, r.x, r.y);
+        ctx.fillStyle = SIGNALS.find(([, , min]) => r.rssi >= min)[1];
+        ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, 7); ctx.fill();
+      }
+    };
+    img.src = heat.image;
+  } catch (err) {
+    say(err.message);
+  }
+}
+
+/* Impostazioni */
+const SETTING_NAMES = { smart:'Automatico', light:'Leggero', balanced:'Bilanciato', max:'Massimo', deep:'Profondo', super_deep:'Molto profondo' };
+const WASH_INTERVALS = [600, 900, 1200, 1500, 1800];
+let settingsData = null;
+
+async function changeSetting(name, value) {
+  try {
+    const result = await send('/api/settings', { name, value });
+    settingsData = result.settings;
+    say(result.applied ? 'Impostazione salvata e riletta dal robot.' : 'Il robot non ha confermato la modifica.', result.applied);
+  } catch (err) {
+    say(err.message);
+  }
+  renderSettings();
+}
+
+function settingRow(box, title, control) {
+  const label = document.createElement('label');
+  label.textContent = title;
+  label.htmlFor = control.id = 'setting-' + title.replace(/\W/g, '');
+  box.append(label, control);
+}
+
+function toggle(box, title, name) {
+  const value = settingsData.values[name];
+  if (value == null) return;
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.checked = value;
+  input.onchange = () => changeSetting(name, input.checked);
+  settingRow(box, title, input);
+}
+
+function chooser(box, title, name) {
+  const value = settingsData.values[name];
+  if (value == null) return;
+  const select = document.createElement('select');
+  for (const option of settingsData.options[name]) select.append(new Option(SETTING_NAMES[option.name] || option.name, option.code));
+  select.value = String(value);
+  select.onchange = () => changeSetting(name, +select.value);
+  settingRow(box, title, select);
+}
+
+function renderSettings() {
+  if (!settingsData) return;
+  const robotBox = $('settings-robot'), dockBox = $('settings-dock');
+  robotBox.replaceChildren();
+  dockBox.replaceChildren();
+  toggle(robotBox, 'Blocco bambini', 'child_lock');
+  toggle(robotBox, 'Luce di stato', 'led');
+  toggle(robotBox, 'Luce di avanzamento', 'flow_led');
+  const volume = settingsData.values.volume;
+  if (volume != null) {
+    const slider = document.createElement('input');
+    slider.type = 'range'; slider.min = 0; slider.max = 100; slider.step = 5; slider.value = volume;
+    slider.onchange = () => changeSetting('volume', +slider.value);
+    settingRow(robotBox, 'Volume', slider);
+  }
+  toggle(robotBox, 'Pulizia degli angoli', 'corner');
+  renderOrder();
+  const backup = settingsData.values.map_backup_ts;
+  $('backup-info').textContent = backup ? `Copia già presente nel robot: ${when(backup)}. Il robot ne conserva una sola.` : 'Nessuna copia della mappa nel robot.';
+  toggle(robotBox, 'Evita ostacoli', 'collision_avoid');
+  toggle(robotBox, 'Spinta sui tappeti', 'carpet_boost');
+  toggle(robotBox, 'Pulizia profonda tappeti', 'carpet_deep');
+  toggle(robotBox, 'Lungo le venature', 'ground_follow');
+  toggle(robotBox, 'Zone animali più a fondo', 'pet_deep');
+  toggle(dockBox, 'Protezione perdite d\'acqua', 'leak_guard');
+  toggle(dockBox, 'Asciugatura automatica mop', 'mop_dry');
+  chooser(dockBox, 'Svuotamento polvere', 'dust_mode');
+  chooser(dockBox, 'Intensità lavaggio mop', 'wash_mode');
+  const smart = settingsData.values.smart_wash;
+  if (smart) {
+    const auto = document.createElement('input');
+    auto.type = 'checkbox';
+    auto.checked = smart.enabled;
+    auto.onchange = () => changeSetting('smart_wash', { enabled: auto.checked, interval: smart.interval });
+    settingRow(dockBox, 'Lavaggio intelligente', auto);
+    const interval = document.createElement('select');
+    for (const seconds of [...new Set([...WASH_INTERVALS, smart.interval])].sort((a, b) => a - b)) interval.append(new Option(Math.round(seconds / 60) + ' minuti', seconds));
+    interval.value = String(smart.interval);
+    interval.onchange = () => changeSetting('smart_wash', { enabled: smart.enabled, interval: +interval.value });
+    settingRow(dockBox, 'Intervallo lavaggio', interval);
+  }
+}
+
+let roomOrder = null;
+
+function renderOrder() {
+  const saved = Array.isArray(settingsData.values.clean_sequence) ? settingsData.values.clean_sequence : [];
+  if (roomOrder === null) roomOrder = [...saved, ...info.rooms.map(r => r.id).filter(id => !saved.includes(id))];
+  const list = $('room-order');
+  list.replaceChildren();
+  roomOrder.forEach((id, i) => {
+    const li = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = `${i + 1}. ${(info.rooms.find(r => r.id === id) || { name: 'Stanza ' + id }).name}`;
+    const tools = document.createElement('div');
+    tools.className = 'row';
+    const move = delta => { [roomOrder[i + delta], roomOrder[i]] = [roomOrder[i], roomOrder[i + delta]]; $('save-order').disabled = false; renderOrder(); };
+    const up = routeButton('↑', () => move(-1));
+    up.disabled = i === 0;
+    const down = routeButton('↓', () => move(1));
+    down.disabled = i === roomOrder.length - 1;
+    tools.append(up, down);
+    li.append(label, tools);
+    list.append(li);
+  });
+}
+$('save-order').onclick = async () => {
+  $('save-order').disabled = true;
+  await changeSetting('clean_sequence', roomOrder);
+  roomOrder = null;
+  renderSettings();
+};
+
+async function loadSettings() {
+  try {
+    settingsData = await getJson('/api/settings');
+    renderSettings();
+  } catch (err) {
+    say(err.message);
+  }
+}
+
+function showTab(name) {
+  for (const t of ['control', 'archive', 'stats', 'events', 'settings']) {
+    $('view-' + t).hidden = t !== name;
+    $('tab-' + t).setAttribute('aria-selected', t === name);
+  }
+  if (name === 'archive') refreshArchive().catch(err => say(err.message));
+  if (name === 'stats') loadStats();
+  if (name === 'settings') loadSettings();
+  if (name === 'events') loadDiagnostics();
+  hideTip();
+}
+for (const name of ['control', 'archive', 'stats', 'events', 'settings']) $('tab-' + name).onclick = () => showTab(name);
+
+let polling = false, wasSyncing = false, controlLoaded = false;
+async function poll() {
+  if (polling || (document.hidden && controlLoaded)) return;
+  polling = true;
+  try {
+    const s = await refreshStatus();
+    await checkEvents(s.last_event_id);
+    if (!controlLoaded && s.connected) {
+      await Promise.all([loadControl(), refreshMap()]);
+      controlLoaded = true;
+    }
+    if ((s.syncing || wasSyncing) && !$('view-archive').hidden) await refreshArchive();
+    wasSyncing = s.syncing;
+    liveAge += 1;
+    if (controlLoaded && BUSY_STATES.has(s.state) && liveAge >= 6 && !$('view-control').hidden) await refreshMap();
+  } catch (err) {
+    say(err.message);
+  }
+  polling = false;
+}
+setInterval(poll, 5000);
+renderDraft();
+renderRestrictions();
+renderManual();
+refreshRoutes().catch(err => say(err.message));
+poll();
+</script>
+</body>
+</html>

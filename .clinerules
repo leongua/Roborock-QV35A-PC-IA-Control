@@ -1,0 +1,38 @@
+# Regole di lavoro
+
+Il contesto del progetto e i comandi sono in `CLAUDE.md`; le funzioni per l'utente in `README.md`;
+il modo di lavorare con il robot in `.claude/skills/roborock/SKILL.md` (skill `roborock`).
+
+## Il robot e' reale
+
+- Ogni comando di movimento sposta un aspirapolvere vero in una casa: prima di inviarlo leggi lo
+  stato e spiega cosa stai per fare.
+- Non avviare pulizie, spostamenti o guide manuali se `route_active` o `manual_active` sono veri,
+  se `in_cleaning` o `in_returning` non sono zero, o se `error` non e' nullo.
+- `stop`, `dock` e "Ferma percorso" chiudono anche un percorso in corso: non usarli come pausa.
+- La guida manuale non e' esposta via MCP e va usata solo su richiesta esplicita.
+
+## Come si parla al robot
+
+1. `get_status` (o `GET /api/status`): `connected`, `local`, `battery`, `state`, `error`.
+2. `get_options` (o `GET /api/control`): stanze con id, codici delle modalita', routine, materiali.
+3. Solo dopo, il comando: `robot_action`, `clean_rooms`, `clean_zones`, `go_to_point`,
+   `set_mode`, `run_route`, `run_routine`.
+
+Le coordinate sono millimetri (0-65535); i codici delle modalita' si prendono da `get_options`.
+Cio' che l'MCP non espone (impostazioni, zone vietate, muri, guida manuale, zone con nome,
+strisce, profili) si fa con le API HTTP su `http://127.0.0.1:8765`.
+
+## Se il robot non risponde
+
+`connected: false` con `last_error` di timeout significa che il robot e' spento o fuori dalla
+rete: non e' un guasto del server, che riprova da solo. Una sessione Roborock scaduta si rinnova
+con `.\.venv\Scripts\python.exe -m server.login`.
+
+## Stile e verifica
+
+- Messaggi, docstring e commenti in italiano; identificatori in inglese.
+- Nessuna nuova dipendenza oltre `requirements.txt`; pagina web senza framework.
+- Dopo ogni modifica: `.\.venv\Scripts\python.exe tests\run_all.py` deve dare `ok` su tutte le
+  prove. Le prove sono offline: il robot si simula estendendo `Robot` (`tests/test_control.py`).
+- Non toccare `data/`, non committare token, non avviare il server con `--host 0.0.0.0`.

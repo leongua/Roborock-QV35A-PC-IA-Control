@@ -1,0 +1,19 @@
+# dati personali: token di accesso, archivio e mappe di casa
+.venv/
+__pycache__/
+data/
+backups/
+.mcp.json
+.claude/*
+!.claude/skills/
+!.claude/skills/**
+probe/.session.json
+probe/output/
+apk/
+*.apk
+*.db
+*.log
+session.json
+.session.json
+# script personali che non riguardano il robot
+tools/

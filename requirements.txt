@@ -1,0 +1,4 @@
+python-roborock==7.16.0
+vacuum-map-parser-roborock==0.1.5
+aiohttp==3.14.5
+pystray==0.19.5
