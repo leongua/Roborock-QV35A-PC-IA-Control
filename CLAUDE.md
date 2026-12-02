@@ -14,6 +14,7 @@ sono descritte in `README.md`; per il lavoro con il robot c'e' la skill `roboroc
 | Avvio automatico a ogni accesso | `install.ps1 -Autostart` / annulla con `-RemoveAutostart` |
 | Accesso Roborock (una volta, o quando la sessione scade) | `.\.venv\Scripts\python.exe -m server.login` |
 | Server | `.\.venv\Scripts\python.exe -m server` → http://127.0.0.1:8765 |
+| Dimostrazione con robot finto (casa inventata, niente rete) | `.\.venv\Scripts\python.exe -m demo` → http://127.0.0.1:8770 |
 | Prove offline | `.\.venv\Scripts\python.exe tests\run_all.py` |
 | Copia dell'archivio | `.\.venv\Scripts\python.exe -m server.backup` |
 | Ripristino | `.\.venv\Scripts\python.exe -m server.backup --restore backups\FILE.db` |
@@ -34,6 +35,7 @@ sono descritte in `README.md`; per il lavoro con il robot c'e' la skill `roboroc
 | `server/tray.py` | icona di notifica di Windows |
 | `server/mcp_bridge.py` | ponte MCP stdio verso le API del server |
 | `server/static/index.html` | pagina unica, JavaScript senza librerie |
+| `demo/` | robot simulato e archivio inventato per provare la pagina; da qui vengono le immagini in `docs/` (mai la casa vera) |
 | `tests/` | prove offline: robot simulato, nessuna rete |
 
 ## Convenzioni

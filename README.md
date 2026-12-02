@@ -7,6 +7,8 @@ intelligenza artificiale come Claude (MCP). E tiene in archivio i tracciati dell
 > PC. Rooms, zones, multi-step routes, no-go zones, manual drive, statistics and a permanent cleaning history; AI assistants can
 > drive it through 16 MCP tools. Interface and docs are in Italian. Unofficial, use at your own risk.
 
+![La pagina di controllo durante una pulizia](docs/controllo.png)
+
 **Progetto non ufficiale**, non collegato a Roborock né approvato da Roborock, che è un marchio del suo proprietario. Muove un robot
 vero in una casa: lo usi sotto la tua responsabilità.
 
@@ -45,6 +47,19 @@ http://127.0.0.1:8765
 Per l'assistente AI: con il server acceso apri questa cartella in Claude Code e accetta il collegamento `roborock`. Poi scrivi per
 esempio "quanta batteria ha il robot?", "quali stanze non pulisce da più tempo?" o "pulisci la cucina due volte". Dettagli in
 [MCP](#mcp).
+
+## Provarlo senza robot
+
+Dopo `install.ps1` puoi aprire la pagina vera con un robot finto in una casa inventata. Non servono robot, account né internet, e
+alla chiusura non resta niente:
+
+```powershell
+.\.venv\Scripts\python.exe -m demo
+```
+
+Poi apri http://127.0.0.1:8770. Le immagini di questa pagina vengono da lì: la casa non esiste.
+
+![Statistiche e mappa dei passaggi](docs/statistiche.png)
 
 ## Cosa puoi fare
 
